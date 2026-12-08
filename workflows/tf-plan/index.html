@@ -532,6 +532,8 @@
       
         
       
+        
+      
     
     
     
@@ -627,6 +629,34 @@
     
   
     Tam CLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/terraform-checksum/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Terraform checksum validation
   
 
     
@@ -2196,7 +2226,28 @@
 </tr>
 <tr>
 <td><code>tf_version</code></td>
-<td><p>Terraform version to install for the format and validate steps. Defaults to the version the configuration asks for in required_version.</p></td>
+<td><p>Terraform version to install for the format and validate steps. Defaults to the version the configuration asks for in required<em>version. With checksum validation on it must equal required</em>version.</p></td>
+<td><code>string</code></td>
+<td><code>false</code></td>
+<td><code>""</code></td>
+</tr>
+<tr>
+<td><code>tf_verify_checksum</code></td>
+<td><p>Set to 'true' to check the Terraform binary against the SHA-256 pinned in this repository before it runs. Needs an exact required_version. Off by default.</p></td>
+<td><code>string</code></td>
+<td><code>false</code></td>
+<td><code>""</code></td>
+</tr>
+<tr>
+<td><code>tf_checksum</code></td>
+<td><p>SHA-256 of the Terraform Linux zip for the pinned required_version. Used only when that version is not in this repository's checksum table. Passing it as an input also switches the check on.</p></td>
+<td><code>string</code></td>
+<td><code>false</code></td>
+<td><code>""</code></td>
+</tr>
+<tr>
+<td><code>tf_checksum_lock</code></td>
+<td><p>Set to 'false' to skip locking the dflook Terraform cache with chattr after the checksum check. Use it only where chattr is not available.</p></td>
 <td><code>string</code></td>
 <td><code>false</code></td>
 <td><code>""</code></td>
@@ -2377,11 +2428,32 @@
 </span><span id="__span-0-164"><a id="__codelineno-0-164" name="__codelineno-0-164" href="#__codelineno-0-164"></a><span class="w">      </span><span class="c1"># Default: ""</span>
 </span><span id="__span-0-165"><a id="__codelineno-0-165" name="__codelineno-0-165" href="#__codelineno-0-165"></a>
 </span><span id="__span-0-166"><a id="__codelineno-0-166" name="__codelineno-0-166" href="#__codelineno-0-166"></a><span class="w">      </span><span class="nt">tf_version</span><span class="p">:</span>
-</span><span id="__span-0-167"><a id="__codelineno-0-167" name="__codelineno-0-167" href="#__codelineno-0-167"></a><span class="w">      </span><span class="c1"># Terraform version to install for the format and validate steps. Defaults to the version the configuration asks for in required_version.</span>
+</span><span id="__span-0-167"><a id="__codelineno-0-167" name="__codelineno-0-167" href="#__codelineno-0-167"></a><span class="w">      </span><span class="c1"># Terraform version to install for the format and validate steps. Defaults to the version the configuration asks for in required_version. With checksum validation on it must equal required_version.</span>
 </span><span id="__span-0-168"><a id="__codelineno-0-168" name="__codelineno-0-168" href="#__codelineno-0-168"></a><span class="w">      </span><span class="c1">#</span>
 </span><span id="__span-0-169"><a id="__codelineno-0-169" name="__codelineno-0-169" href="#__codelineno-0-169"></a><span class="w">      </span><span class="c1"># Type: string</span>
 </span><span id="__span-0-170"><a id="__codelineno-0-170" name="__codelineno-0-170" href="#__codelineno-0-170"></a><span class="w">      </span><span class="c1"># Required: false</span>
 </span><span id="__span-0-171"><a id="__codelineno-0-171" name="__codelineno-0-171" href="#__codelineno-0-171"></a><span class="w">      </span><span class="c1"># Default: ""</span>
+</span><span id="__span-0-172"><a id="__codelineno-0-172" name="__codelineno-0-172" href="#__codelineno-0-172"></a>
+</span><span id="__span-0-173"><a id="__codelineno-0-173" name="__codelineno-0-173" href="#__codelineno-0-173"></a><span class="w">      </span><span class="nt">tf_verify_checksum</span><span class="p">:</span>
+</span><span id="__span-0-174"><a id="__codelineno-0-174" name="__codelineno-0-174" href="#__codelineno-0-174"></a><span class="w">      </span><span class="c1"># Set to 'true' to check the Terraform binary against the SHA-256 pinned in this repository before it runs. Needs an exact required_version. Off by default.</span>
+</span><span id="__span-0-175"><a id="__codelineno-0-175" name="__codelineno-0-175" href="#__codelineno-0-175"></a><span class="w">      </span><span class="c1">#</span>
+</span><span id="__span-0-176"><a id="__codelineno-0-176" name="__codelineno-0-176" href="#__codelineno-0-176"></a><span class="w">      </span><span class="c1"># Type: string</span>
+</span><span id="__span-0-177"><a id="__codelineno-0-177" name="__codelineno-0-177" href="#__codelineno-0-177"></a><span class="w">      </span><span class="c1"># Required: false</span>
+</span><span id="__span-0-178"><a id="__codelineno-0-178" name="__codelineno-0-178" href="#__codelineno-0-178"></a><span class="w">      </span><span class="c1"># Default: ""</span>
+</span><span id="__span-0-179"><a id="__codelineno-0-179" name="__codelineno-0-179" href="#__codelineno-0-179"></a>
+</span><span id="__span-0-180"><a id="__codelineno-0-180" name="__codelineno-0-180" href="#__codelineno-0-180"></a><span class="w">      </span><span class="nt">tf_checksum</span><span class="p">:</span>
+</span><span id="__span-0-181"><a id="__codelineno-0-181" name="__codelineno-0-181" href="#__codelineno-0-181"></a><span class="w">      </span><span class="c1"># SHA-256 of the Terraform Linux zip for the pinned required_version. Used only when that version is not in this repository's checksum table. Passing it as an input also switches the check on.</span>
+</span><span id="__span-0-182"><a id="__codelineno-0-182" name="__codelineno-0-182" href="#__codelineno-0-182"></a><span class="w">      </span><span class="c1">#</span>
+</span><span id="__span-0-183"><a id="__codelineno-0-183" name="__codelineno-0-183" href="#__codelineno-0-183"></a><span class="w">      </span><span class="c1"># Type: string</span>
+</span><span id="__span-0-184"><a id="__codelineno-0-184" name="__codelineno-0-184" href="#__codelineno-0-184"></a><span class="w">      </span><span class="c1"># Required: false</span>
+</span><span id="__span-0-185"><a id="__codelineno-0-185" name="__codelineno-0-185" href="#__codelineno-0-185"></a><span class="w">      </span><span class="c1"># Default: ""</span>
+</span><span id="__span-0-186"><a id="__codelineno-0-186" name="__codelineno-0-186" href="#__codelineno-0-186"></a>
+</span><span id="__span-0-187"><a id="__codelineno-0-187" name="__codelineno-0-187" href="#__codelineno-0-187"></a><span class="w">      </span><span class="nt">tf_checksum_lock</span><span class="p">:</span>
+</span><span id="__span-0-188"><a id="__codelineno-0-188" name="__codelineno-0-188" href="#__codelineno-0-188"></a><span class="w">      </span><span class="c1"># Set to 'false' to skip locking the dflook Terraform cache with chattr after the checksum check. Use it only where chattr is not available.</span>
+</span><span id="__span-0-189"><a id="__codelineno-0-189" name="__codelineno-0-189" href="#__codelineno-0-189"></a><span class="w">      </span><span class="c1">#</span>
+</span><span id="__span-0-190"><a id="__codelineno-0-190" name="__codelineno-0-190" href="#__codelineno-0-190"></a><span class="w">      </span><span class="c1"># Type: string</span>
+</span><span id="__span-0-191"><a id="__codelineno-0-191" name="__codelineno-0-191" href="#__codelineno-0-191"></a><span class="w">      </span><span class="c1"># Required: false</span>
+</span><span id="__span-0-192"><a id="__codelineno-0-192" name="__codelineno-0-192" href="#__codelineno-0-192"></a><span class="w">      </span><span class="c1"># Default: ""</span>
 </span></code></pre></div>
 <!-- action-docs-usage source=".github/workflows/tf-plan.yaml" project="dnd-it/github-workflows/.github/workflows/tf-plan.yaml" version="v2" -->
 
