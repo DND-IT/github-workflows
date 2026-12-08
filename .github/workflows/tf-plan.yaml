@@ -88,6 +88,9 @@ on:
       tf_checksum:
         description: "SHA-256 of the Terraform Linux zip for the pinned required_version. Used only when that version is not in this repository's checksum table. Passing it as an input also switches the check on."
         type: string
+      tf_checksum_lock:
+        description: "Set to 'false' to skip locking the dflook Terraform cache with chattr after the checksum check. Use it only where chattr is not available."
+        type: string
 jobs:
   plan:
     permissions:
@@ -112,6 +115,7 @@ jobs:
       TF_VERSION: ${{ inputs.tf_version || vars.tf_version }}
       TF_VERIFY_CHECKSUM: ${{ inputs.tf_verify_checksum || vars.tf_verify_checksum || (inputs.tf_checksum && 'true') || 'false' }}
       TF_CHECKSUM: ${{ inputs.tf_checksum || vars.tf_checksum }}
+      TF_CHECKSUM_LOCK: ${{ inputs.tf_checksum_lock || vars.tf_checksum_lock || 'true' }}
     steps:
       - name: Sanitise Environment Variables
         run: |
@@ -182,6 +186,7 @@ jobs:
         with:
           tf_dir: ${{ env.TF_DIR }}
           tf_checksum: ${{ env.TF_CHECKSUM }}
+          tf_checksum_lock: ${{ env.TF_CHECKSUM_LOCK }}
           tf_version: ${{ env.TF_VERSION }}
 
       - name: Resolve Terraform Version

@@ -21,6 +21,8 @@ The root module (`tf_dir`) must declare an exact version, for example `required_
 
 The check locks the dflook Terraform cache with `chattr +i`, which assumes GitHub-hosted Linux runners. The immutable files would block temp cleanup on a persistent self-hosted runner.
 
+Where `chattr` is not available, set `tf_checksum_lock: 'false'` (input or variable) to skip the lock. The zip is still verified and used, but dflook is no longer prevented from downloading a different Terraform version.
+
 ## Version not in the table
 
 Pass the SHA-256 of the Terraform zip as the `tf_checksum` input, or set the variable `tf_checksum`. It is used only when the version has no entry in `checksums.txt`; a listed version ignores it. Passing `tf_checksum` as an input also switches the check on.

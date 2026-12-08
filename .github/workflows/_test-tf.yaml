@@ -596,3 +596,27 @@ jobs:
         uses: dflook/terraform-version@8303a2d3c80d7815bde6b2f19cf7cb1054c6ede9 # v3
         with:
           path: tests/terraform/pinned
+
+  test_tf_install_action_unlocked:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Terraform without the dflook cache lock
+        uses: ./actions/terraform-install
+        with:
+          tf_dir: tests/terraform/local
+          tf_checksum_lock: 'false'
+
+      - name: Check the dflook cache is writable and holds the verified zip
+        run: |
+          zip=terraform_1.17.3_linux_amd64.zip
+          cache="$RUNNER_TEMP/_github_home/.dflook-terraform-github-actions/terraform-bin-dir"
+          touch "$cache/probe"
+          rm "$cache/probe"
+          grep "  $zip\$" actions/terraform-install/checksums.txt | (cd "$cache" && sha256sum -c -)
+
+      - name: dflook reuses the verified zip
+        uses: dflook/terraform-version@8303a2d3c80d7815bde6b2f19cf7cb1054c6ede9 # v3
+        with:
+          path: tests/terraform/local

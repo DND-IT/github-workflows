@@ -11,6 +11,9 @@ inputs:
   tf_checksum:
     description: SHA-256 of the Terraform Linux zip for the pinned version. Used only when that version is not listed in checksums.txt
     default: ""
+  tf_checksum_lock:
+    description: Lock the dflook Terraform cache with chattr after the checksum check. Set to 'false' where chattr is not available
+    default: "true"
 
 runs:
   using: composite
@@ -21,6 +24,7 @@ runs:
         TF_DIR: ${{ inputs.tf_dir }}
         TF_VERSION: ${{ inputs.tf_version }}
         TF_CHECKSUM: ${{ inputs.tf_checksum }}
+        TF_CHECKSUM_LOCK: ${{ inputs.tf_checksum_lock }}
       run: |
         fail() { echo "::error title=$1::$2"; exit 1; }
         off="Pin it in $TF_DIR, or set tf_verify_checksum: 'false' to switch the check off."
@@ -70,6 +74,10 @@ runs:
         [ -z "$other" ] || fail "Unexpected Terraform binary" "$cache already holds: $(tr '\n' ' ' <<< "$other")"
         [ -e "$cache/$zip" ] || cp "$work/$zip" "$cache/$zip"
         (cd "$cache" && sha256sum --strict -c - <<< "$entry") || fail "Checksum mismatch" "$cache/$zip does not match the expected SHA-256"
-        # dflook may reuse this zip but cannot download another.
-        sudo chattr +i "$cache/$zip" "$cache" || fail "Cannot lock the dflook cache" "chattr +i failed on $cache. Checksum validation needs a GitHub-hosted Linux runner."
+        if [ "$TF_CHECKSUM_LOCK" = false ]; then
+          echo "::warning title=dflook cache not locked::The verified zip is in the dflook cache, but dflook is not prevented from downloading a different Terraform version."
+        else
+          # dflook may reuse this zip but cannot download another.
+          sudo chattr +i "$cache/$zip" "$cache" || fail "Cannot lock the dflook cache" "chattr +i failed on $cache. Checksum validation needs a GitHub-hosted Linux runner, or set tf_checksum_lock: 'false' to skip the lock."
+        fi
         echo "::notice title=Terraform verified::$zip matches the SHA-256 from $source."
