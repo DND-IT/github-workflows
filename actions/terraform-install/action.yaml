@@ -25,7 +25,7 @@ runs:
         fail() { echo "::error title=$1::$2"; exit 1; }
         off="Pin it in $TF_DIR, or set tf_verify_checksum: 'false' to switch the check off."
 
-        raw=$(cat "$TF_DIR"/*.tf 2>/dev/null | grep -vE '^[[:space:]]*(#|//)' | grep -oE 'required_version[[:space:]]*=[[:space:]]*"[^"]*"' | sed -E 's/[^"]*"([^"]*)"/\1/; s/[[:space:]]+//g') || true
+        raw=$(cat "$TF_DIR"/*.tf 2>/dev/null | grep -vE '^[[:space:]]*(#|//)' | grep -oE '\<required_version[[:space:]]*=[[:space:]]*"[^"]*"' | sed -E 's/[^"]*"([^"]*)"/\1/; s/[[:space:]]+//g') || true
         [ -n "$raw" ] || fail "No required_version" "Checksum validation needs an exact required_version in $TF_DIR/*.tf, found none. $off"
         if grep -qvE '^=?[0-9]+\.[0-9]+\.[0-9]+$' <<< "$raw"; then
           fail "required_version is not exact" "Checksum validation needs an exact required_version such as \"1.17.3\" in $TF_DIR/*.tf, found: $(tr '\n' ' ' <<< "$raw"). $off"
@@ -55,7 +55,7 @@ runs:
         [ -n "$entry" ] || fail "Terraform version not pinned" "$zip is not listed. Add it to actions/terraform-install/checksums.txt in DND-IT/github-workflows, or pass its SHA-256 as tf_checksum."
 
         work=$(mktemp -d -p "$RUNNER_TEMP")
-        curl -fsSL -o "$work/$zip" "https://releases.hashicorp.com/terraform/$version/$zip" || fail "Download failed" "Could not download $zip from releases.hashicorp.com"
+        curl -fsSL --retry 3 -o "$work/$zip" "https://releases.hashicorp.com/terraform/$version/$zip" || fail "Download failed" "Could not download $zip from releases.hashicorp.com"
         (cd "$work" && sha256sum -c - <<< "$entry") || fail "Checksum mismatch" "$zip does not match the expected SHA-256"
 
         bin=$(mktemp -d -p "$RUNNER_TEMP")
