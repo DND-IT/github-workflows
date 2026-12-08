@@ -64,6 +64,15 @@ on:
       tf_workspace:
         description: "Terraform workspace"
         type: string
+      tf_verify_checksum:
+        description: "Set to 'true' to check the Terraform binary against the SHA-256 pinned in this repository before it runs. Needs an exact required_version. Off by default."
+        type: string
+      tf_checksum:
+        description: "SHA-256 of the Terraform Linux zip for the pinned required_version. Used only when that version is not in this repository's checksum table. Passing it as an input also switches the check on."
+        type: string
+      tf_checksum_lock:
+        description: "Set to 'false' to skip locking the dflook Terraform cache with chattr after the checksum check. Use it only where chattr is not available."
+        type: string
       gh_token_broker_url:
         description: "Token broker exchange URL, such as https://github-sts.example.com/sts/exchange."
         type: string
@@ -102,6 +111,9 @@ jobs:
       GH_TOKEN_BROKER_URL: ${{ inputs.gh_token_broker_url || vars.gh_token_broker_url }}
       GH_TOKEN_BROKER_IDENTITY: ${{ inputs.gh_token_broker_identity || vars.gh_token_broker_identity }}
       GH_TOKEN_BROKER_SCOPE: ${{ inputs.gh_token_broker_scope || vars.gh_token_broker_scope }}
+      TF_VERIFY_CHECKSUM: ${{ inputs.tf_verify_checksum || vars.tf_verify_checksum || (inputs.tf_checksum && 'true') || 'false' }}
+      TF_CHECKSUM: ${{ inputs.tf_checksum || vars.tf_checksum }}
+      TF_CHECKSUM_LOCK: ${{ inputs.tf_checksum_lock || vars.tf_checksum_lock || 'true' }}
     steps:
       - name: Sanitise Environment Variables
         run: |
@@ -154,6 +166,25 @@ jobs:
           name: ${{ env.GH_ARTIFACT_NAME }}
           pattern: ${{ env.GH_ARTIFACT_PATTERN }}
           merge-multiple: ${{ env.GH_ARTIFACT_MERGE_MULTIPLE }}
+
+      # A reusable workflow can't reach its own repository with ./, so the action is checked out at this workflow's commit.
+      - name: Checkout the Terraform install action
+        if: env.TF_VERIFY_CHECKSUM != 'false'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .github-workflows
+          sparse-checkout: actions/terraform-install
+          persist-credentials: false
+
+      - name: Install Verified Terraform
+        if: env.TF_VERIFY_CHECKSUM != 'false'
+        uses: ./.github-workflows/actions/terraform-install
+        with:
+          tf_dir: ${{ env.TF_DIR }}
+          tf_checksum: ${{ env.TF_CHECKSUM }}
+          tf_checksum_lock: ${{ env.TF_CHECKSUM_LOCK }}
 
       - name: Use Workspace
         if: env.TF_WORKSPACE != 'default'

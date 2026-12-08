@@ -62,7 +62,16 @@ on:
         description: "Repository (owner/repo) the broker token is issued for. Defaults to the current repository."
         type: string
       tf_version:
-        description: "Terraform version to install for the workspace check. Defaults to the version the configuration asks for in required_version."
+        description: "Terraform version to install for the workspace check. Defaults to the version the configuration asks for in required_version. With checksum validation on it must equal required_version."
+        type: string
+      tf_verify_checksum:
+        description: "Set to 'true' to check the Terraform binary against the SHA-256 pinned in this repository before it runs. Needs an exact required_version. Off by default."
+        type: string
+      tf_checksum:
+        description: "SHA-256 of the Terraform Linux zip for the pinned required_version. Used only when that version is not in this repository's checksum table. Passing it as an input also switches the check on."
+        type: string
+      tf_checksum_lock:
+        description: "Set to 'false' to skip locking the dflook Terraform cache with chattr after the checksum check. Use it only where chattr is not available."
         type: string
 jobs:
   cleanup:
@@ -86,6 +95,9 @@ jobs:
       GH_TOKEN_BROKER_IDENTITY: ${{ inputs.gh_token_broker_identity || vars.gh_token_broker_identity }}
       GH_TOKEN_BROKER_SCOPE: ${{ inputs.gh_token_broker_scope || vars.gh_token_broker_scope }}
       TF_VERSION: ${{ inputs.tf_version || vars.tf_version }}
+      TF_VERIFY_CHECKSUM: ${{ inputs.tf_verify_checksum || vars.tf_verify_checksum || (inputs.tf_checksum && 'true') || 'false' }}
+      TF_CHECKSUM: ${{ inputs.tf_checksum || vars.tf_checksum }}
+      TF_CHECKSUM_LOCK: ${{ inputs.tf_checksum_lock || vars.tf_checksum_lock || 'true' }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -119,9 +131,29 @@ jobs:
           mkdir -p "$(dirname "$HELM_REGISTRY_CONFIG")"
           aws ecr-public get-login-password --region us-east-1 | helm registry login public.ecr.aws --username AWS --password-stdin
 
+      # A reusable workflow can't reach its own repository with ./, so the action is checked out at this workflow's commit.
+      - name: Checkout the Terraform install action
+        if: env.TF_VERIFY_CHECKSUM != 'false'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .github-workflows
+          sparse-checkout: actions/terraform-install
+          persist-credentials: false
+
+      - name: Install Verified Terraform
+        if: env.TF_VERIFY_CHECKSUM != 'false'
+        uses: ./.github-workflows/actions/terraform-install
+        with:
+          tf_dir: ${{ env.TF_DIR }}
+          tf_checksum: ${{ env.TF_CHECKSUM }}
+          tf_checksum_lock: ${{ env.TF_CHECKSUM_LOCK }}
+          tf_version: ${{ env.TF_VERSION }}
+
       - name: Resolve Terraform Version
         id: tf_version
-        if: env.TF_VERSION == ''
+        if: env.TF_VERIFY_CHECKSUM == 'false' && env.TF_VERSION == ''
         uses: dflook/terraform-version@8303a2d3c80d7815bde6b2f19cf7cb1054c6ede9 # v3
         with:
           path: ${{ env.TF_DIR }}
@@ -129,6 +161,7 @@ jobs:
           backend_config_file: ${{ env.TF_BACKEND_CONFIG_FILES }}
 
       - name: Setup Terraform
+        if: env.TF_VERIFY_CHECKSUM == 'false'
         uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4
         with:
           terraform_version: ${{ env.TF_VERSION || steps.tf_version.outputs.terraform }}

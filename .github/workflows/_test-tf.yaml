@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/_test-tf.yaml'
       - '.github/workflows/tf-*.yaml'
+      - 'actions/terraform-install/**'
       - 'tests/terraform/**'                      # Include all terraform test changes
       - '!tests/terraform/docker-buildx-ecr/**'   # Exclude docker-buildx-ecr
 
@@ -293,6 +294,8 @@ jobs:
       aws_oidc_role_arn: arn:aws:iam::911453050078:role/cicd-iac
       aws_region: eu-central-1
       tf_dir: tests/terraform/pinned
+      tf_verify_checksum: 'true'
+      tf_checksum: 0566a24f5332098b15716ebc394be503f4094acba5ba529bf5eb0698ed5e2a90
       tf_backend_configs: |
         bucket=tf-state-911453050078
         key=test-tf-pinned-version.tfstate
@@ -304,6 +307,8 @@ jobs:
       aws_oidc_role_arn: arn:aws:iam::911453050078:role/cicd-iac
       aws_region: eu-central-1
       tf_dir: tests/terraform/pinned
+      tf_verify_checksum: 'true'
+      tf_checksum: 0566a24f5332098b15716ebc394be503f4094acba5ba529bf5eb0698ed5e2a90
       tf_workspace: pinned-version
       tf_backend_configs: |
         bucket=tf-state-911453050078
@@ -331,6 +336,8 @@ jobs:
       aws_oidc_role_arn: arn:aws:iam::911453050078:role/cicd-iac
       aws_region: eu-central-1
       tf_dir: tests/terraform/pinned
+      tf_verify_checksum: 'true'
+      tf_checksum: 0566a24f5332098b15716ebc394be503f4094acba5ba529bf5eb0698ed5e2a90
       tf_workspace: pinned-version
       tf_backend_configs: |
         bucket=tf-state-911453050078
@@ -356,6 +363,7 @@ jobs:
       aws_oidc_role_arn: arn:aws:iam::911453050078:role/cicd-iac
       aws_region: eu-central-1
       tf_dir: tests/terraform/ecr-public
+      tf_verify_checksum: 'true'
       tf_backend_configs: |
         bucket=tf-state-911453050078
         key=test-tf-ecr-public-login.tfstate
@@ -368,6 +376,7 @@ jobs:
       aws_oidc_role_arn: arn:aws:iam::911453050078:role/cicd-iac
       aws_region: eu-central-1
       tf_dir: tests/terraform/ecr-public
+      tf_verify_checksum: 'true'
       tf_workspace: ecr-public-login
       tf_backend_configs: |
         bucket=tf-state-911453050078
@@ -382,6 +391,7 @@ jobs:
       aws_oidc_role_arn: arn:aws:iam::911453050078:role/cicd-iac
       aws_region: eu-central-1
       tf_dir: tests/terraform/ecr-public
+      tf_verify_checksum: 'true'
       tf_workspace: ecr-public-login
       tf_backend_configs: |
         bucket=tf-state-911453050078
@@ -395,6 +405,7 @@ jobs:
       aws_oidc_role_arn: arn:aws:iam::911453050078:role/cicd-iac
       aws_region: eu-central-1
       tf_dir: tests/terraform/ecr-public
+      tf_verify_checksum: 'true'
       tf_backend_configs: |
         bucket=tf-state-911453050078
         key=test-tf-ecr-public-login-apply.tfstate
@@ -408,6 +419,7 @@ jobs:
       aws_oidc_role_arn: arn:aws:iam::911453050078:role/cicd-iac
       aws_region: eu-central-1
       tf_dir: tests/terraform/ecr-public
+      tf_verify_checksum: 'true'
       tf_backend_configs: |
         bucket=tf-state-911453050078
         key=test-tf-ecr-public-login-apply.tfstate
@@ -486,3 +498,125 @@ jobs:
         key=${{ matrix.target.state_key }}
         workspace_key_prefix=github-workflows
       tf_var_files: tests/terraform/s3/environment/sandbox.tfvars
+
+  test_tf_install_action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Terraform, the table wins over tf_checksum
+        uses: ./actions/terraform-install
+        with:
+          tf_dir: tests/terraform/local
+          tf_checksum: '0000000000000000000000000000000000000000000000000000000000000000'
+
+      - name: Check the installed version
+        run: test "$(terraform version -json | jq -r .terraform_version)" = 1.17.3
+
+      - name: dflook reuses the verified zip
+        uses: dflook/terraform-version@8303a2d3c80d7815bde6b2f19cf7cb1054c6ede9 # v3
+        with:
+          path: tests/terraform/local
+
+      - name: dflook cannot download another version
+        id: dflook_download
+        continue-on-error: true
+        uses: dflook/terraform-version@8303a2d3c80d7815bde6b2f19cf7cb1054c6ede9 # v3
+        with:
+          path: tests/terraform/pinned
+
+      - name: Reject a version that is not in the table
+        id: not_listed
+        continue-on-error: true
+        uses: ./actions/terraform-install
+        with:
+          tf_dir: tests/terraform/pinned
+
+      - name: Generate a module with a version range
+        run: |
+          mkdir "$RUNNER_TEMP/range"
+          printf 'terraform {\n  required_version = "~> 1.13"\n}\n' > "$RUNNER_TEMP/range/main.tf"
+
+      - name: Reject a version range
+        id: range
+        continue-on-error: true
+        uses: ./actions/terraform-install
+        with:
+          tf_dir: ${{ runner.temp }}/range
+
+      - name: Reject a tf_version that differs from required_version
+        id: tf_version
+        continue-on-error: true
+        uses: ./actions/terraform-install
+        with:
+          tf_dir: tests/terraform/local
+          tf_version: 1.10.5
+
+      - name: Check the outcomes and the dflook cache
+        env:
+          OUTCOMES: ${{ steps.dflook_download.outcome }} ${{ steps.not_listed.outcome }} ${{ steps.range.outcome }} ${{ steps.tf_version.outcome }}
+        run: |
+          test "$OUTCOMES" = "failure failure failure failure"
+          zip=terraform_1.17.3_linux_amd64.zip
+          cache="$RUNNER_TEMP/_github_home/.dflook-terraform-github-actions/terraform-bin-dir"
+          test "$(ls -A "$cache")" = "$zip"
+          grep "  $zip\$" actions/terraform-install/checksums.txt | (cd "$cache" && sha256sum -c -)
+
+  test_tf_install_action_custom_checksum:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Reject a wrong tf_checksum
+        id: wrong_checksum
+        continue-on-error: true
+        uses: ./actions/terraform-install
+        with:
+          tf_dir: tests/terraform/pinned
+          tf_checksum: '0000000000000000000000000000000000000000000000000000000000000000'
+
+      - name: Check the rejection came from the checksum
+        env:
+          OUTCOME: ${{ steps.wrong_checksum.outcome }}
+        run: |
+          test "$OUTCOME" = failure
+          cache="$RUNNER_TEMP/_github_home/.dflook-terraform-github-actions/terraform-bin-dir"
+          test ! -d "$cache" || test -z "$(ls -A "$cache")"
+
+      - name: Install Terraform with a caller-supplied checksum
+        uses: ./actions/terraform-install
+        with:
+          tf_dir: tests/terraform/pinned
+          tf_checksum: 0566a24f5332098b15716ebc394be503f4094acba5ba529bf5eb0698ed5e2a90
+
+      - name: Check the installed version
+        run: test "$(terraform version -json | jq -r .terraform_version)" = 1.10.5
+
+      - name: dflook reuses the verified zip
+        uses: dflook/terraform-version@8303a2d3c80d7815bde6b2f19cf7cb1054c6ede9 # v3
+        with:
+          path: tests/terraform/pinned
+
+  test_tf_install_action_unlocked:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Terraform without the dflook cache lock
+        uses: ./actions/terraform-install
+        with:
+          tf_dir: tests/terraform/local
+          tf_checksum_lock: 'false'
+
+      - name: Check the dflook cache is writable and holds the verified zip
+        run: |
+          zip=terraform_1.17.3_linux_amd64.zip
+          cache="$RUNNER_TEMP/_github_home/.dflook-terraform-github-actions/terraform-bin-dir"
+          touch "$cache/probe"
+          rm "$cache/probe"
+          grep "  $zip\$" actions/terraform-install/checksums.txt | (cd "$cache" && sha256sum -c -)
+
+      - name: dflook reuses the verified zip
+        uses: dflook/terraform-version@8303a2d3c80d7815bde6b2f19cf7cb1054c6ede9 # v3
+        with:
+          path: tests/terraform/local

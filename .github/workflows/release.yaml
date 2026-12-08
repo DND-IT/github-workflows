@@ -48,8 +48,10 @@ jobs:
               esac
               grep -q 'workflow_call:' "$f" || continue
               path="$f"
-              # A workflow that runs its own action releases on changes to either.
-              [ -d "actions/${b%.yaml}" ] && path="$path actions/${b%.yaml}"
+              # A workflow also releases on changes to every action it runs.
+              for a in $(grep -oE '\./\.github-workflows/actions/[A-Za-z0-9_-]+' "$f" | sed 's|.*/||' | sort -u); do
+                path="$path actions/$a"
+              done
               printf '{"name":"%s","path":"%s"}\n' "${b%.yaml}" "$path"
             done | jq -sc '{include: .}'
           )

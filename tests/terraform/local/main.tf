@@ -1,3 +1,7 @@
+terraform {
+  required_version = "1.17.3"
+}
+
 resource "random_pet" "this" {
   length = 2
 }
