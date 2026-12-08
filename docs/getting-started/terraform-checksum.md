@@ -13,7 +13,9 @@ with:
   tf_verify_checksum: 'true'
 ```
 
-or set the variable `tf_verify_checksum` to `true` at environment, repository or organization level. The input wins over the variable.
+or set the variable `tf_verify_checksum` to `true` at environment, repository or organization level. The input wins over the variable. A variable only takes effect where it resolves: an environment-level variable needs the job to use that environment. The input always applies.
+
+A verified run shows a "Terraform verified" notice.
 
 The root module (`tf_dir`) must declare an exact version, for example `required_version = "1.17.3"` or `"= 1.17.3"`. Ranges such as `~> 1.13` or `>= 1.7` fail. The version is read from the checked-out ref, so a ref deployed with `gh_checkout_ref` needs the exact pin too.
 
@@ -21,7 +23,7 @@ The check locks the dflook Terraform cache with `chattr +i`, which assumes GitHu
 
 ## Version not in the table
 
-Pass the SHA-256 of the Terraform zip as the `tf_checksum` input, or set the variable `tf_checksum`. It is used only when the version has no entry in `checksums.txt`; a listed version ignores it.
+Pass the SHA-256 of the Terraform zip as the `tf_checksum` input, or set the variable `tf_checksum`. It is used only when the version has no entry in `checksums.txt`; a listed version ignores it. Passing `tf_checksum` as an input also switches the check on.
 
 Take the SHA from an independent source, not only HashiCorp's own release page. It must be the SHA of the `linux_amd64` zip, which is what GitHub-hosted runners use.
 

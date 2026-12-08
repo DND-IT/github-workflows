@@ -504,10 +504,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Install Terraform
+      - name: Install Terraform, the table wins over tf_checksum
         uses: ./actions/terraform-install
         with:
           tf_dir: tests/terraform/local
+          tf_checksum: '0000000000000000000000000000000000000000000000000000000000000000'
 
       - name: Check the installed version
         run: test "$(terraform version -json | jq -r .terraform_version)" = 1.17.3
@@ -531,14 +532,6 @@ jobs:
         with:
           tf_dir: tests/terraform/pinned
 
-      - name: Reject a wrong tf_checksum
-        id: wrong_checksum
-        continue-on-error: true
-        uses: ./actions/terraform-install
-        with:
-          tf_dir: tests/terraform/pinned
-          tf_checksum: '0000000000000000000000000000000000000000000000000000000000000000'
-
       - name: Generate a module with a version range
         run: |
           mkdir "$RUNNER_TEMP/range"
@@ -561,9 +554,9 @@ jobs:
 
       - name: Check the outcomes and the dflook cache
         env:
-          OUTCOMES: ${{ steps.dflook_download.outcome }} ${{ steps.not_listed.outcome }} ${{ steps.range.outcome }} ${{ steps.tf_version.outcome }} ${{ steps.wrong_checksum.outcome }}
+          OUTCOMES: ${{ steps.dflook_download.outcome }} ${{ steps.not_listed.outcome }} ${{ steps.range.outcome }} ${{ steps.tf_version.outcome }}
         run: |
-          test "$OUTCOMES" = "failure failure failure failure failure"
+          test "$OUTCOMES" = "failure failure failure failure"
           zip=terraform_1.17.3_linux_amd64.zip
           cache="$RUNNER_TEMP/_github_home/.dflook-terraform-github-actions/terraform-bin-dir"
           test "$(ls -A "$cache")" = "$zip"
@@ -573,6 +566,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+
+      - name: Reject a wrong tf_checksum
+        id: wrong_checksum
+        continue-on-error: true
+        uses: ./actions/terraform-install
+        with:
+          tf_dir: tests/terraform/pinned
+          tf_checksum: '0000000000000000000000000000000000000000000000000000000000000000'
+
+      - name: Check the rejection came from the checksum
+        env:
+          OUTCOME: ${{ steps.wrong_checksum.outcome }}
+        run: |
+          test "$OUTCOME" = failure
+          cache="$RUNNER_TEMP/_github_home/.dflook-terraform-github-actions/terraform-bin-dir"
+          test ! -d "$cache" || test -z "$(ls -A "$cache")"
 
       - name: Install Terraform with a caller-supplied checksum
         uses: ./actions/terraform-install
