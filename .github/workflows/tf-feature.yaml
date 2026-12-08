@@ -61,6 +61,9 @@ on:
       tf_workspace:
         description: "Terraform workspace"
         type: string
+      tf_verify_checksum:
+        description: "Check the Terraform binary against the SHA-256 pinned in this repository before it runs. Needs an exact required_version. Set to 'false' to switch off."
+        type: string
       gh_token_broker_url:
         description: "Token broker exchange URL, such as https://github-sts.example.com/sts/exchange."
         type: string
@@ -97,6 +100,7 @@ jobs:
       GH_TOKEN_BROKER_URL: ${{ inputs.gh_token_broker_url || vars.gh_token_broker_url }}
       GH_TOKEN_BROKER_IDENTITY: ${{ inputs.gh_token_broker_identity || vars.gh_token_broker_identity }}
       GH_TOKEN_BROKER_SCOPE: ${{ inputs.gh_token_broker_scope || vars.gh_token_broker_scope }}
+      TF_VERIFY_CHECKSUM: ${{ inputs.tf_verify_checksum || vars.tf_verify_checksum || 'true' }}
     steps:
       - name: Sanitise Environment Variables
         run: |
@@ -149,6 +153,27 @@ jobs:
           name: ${{ env.GH_ARTIFACT_NAME }}
           pattern: ${{ env.GH_ARTIFACT_PATTERN }}
           merge-multiple: ${{ env.GH_ARTIFACT_MERGE_MULTIPLE }}
+
+      # A reusable workflow can't reach its own repository with ./, so the action is checked out at this workflow's commit.
+      - name: Checkout the Terraform install action
+        if: env.TF_VERIFY_CHECKSUM != 'false'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .github-workflows
+          sparse-checkout: actions/terraform-install
+          persist-credentials: false
+
+      - name: Install Verified Terraform
+        if: env.TF_VERIFY_CHECKSUM != 'false'
+        uses: ./.github-workflows/actions/terraform-install
+        with:
+          tf_dir: ${{ env.TF_DIR }}
+
+      - name: Warn Checksum Validation Off
+        if: env.TF_VERIFY_CHECKSUM == 'false'
+        run: echo "::warning title=Terraform checksum validation is off::The Terraform binary is not checked against a pinned SHA-256. Remove tf_verify_checksum or set it to 'true' to turn the check on."
 
       - name: Use Branch Workspace
         uses: dflook/terraform-new-workspace@3b734345e280c48b1d62ecdd3099ce9f52895248 # v3

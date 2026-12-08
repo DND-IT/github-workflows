@@ -33,6 +33,7 @@ This workflow deploys a Terraform configuration to a feature branch environment.
 | `tf_pre_run` | <p>Command to run before Terraform is executed.</p> | `string` | `false` | `""` |
 | `ecr_public_login` | <p>Log in to ECR Public before Terraform runs so Helm chart pulls from public.ecr.aws are authenticated. The AWS role needs ecr-public:GetAuthorizationToken and sts:GetServiceBearerToken.</p> | `boolean` | `false` | `false` |
 | `tf_workspace` | <p>Terraform workspace</p> | `string` | `false` | `""` |
+| `tf_verify_checksum` | <p>Check the Terraform binary against the SHA-256 pinned in this repository before it runs. Needs an exact required_version. Set to 'false' to switch off.</p> | `string` | `false` | `""` |
 | `gh_token_broker_url` | <p>Token broker exchange URL, such as https://github-sts.example.com/sts/exchange.</p> | `string` | `false` | `""` |
 | `gh_token_broker_identity` | <p>Trust policy name at the token broker (the scope repository holds it as .github/chainguard/IDENTITY.sts.yaml). When set, Terraform gets the broker's GitHub App token as GITHUB_TOKEN, for the integrations/github provider; PR comments keep using the workflow token.</p> | `string` | `false` | `""` |
 | `gh_token_broker_scope` | <p>Repository (owner/repo) the broker token is issued for. Defaults to the current repository.</p> | `string` | `false` | `""` |
@@ -175,6 +176,13 @@ jobs:
 
       tf_workspace:
       # Terraform workspace
+      #
+      # Type: string
+      # Required: false
+      # Default: ""
+
+      tf_verify_checksum:
+      # Check the Terraform binary against the SHA-256 pinned in this repository before it runs. Needs an exact required_version. Set to 'false' to switch off.
       #
       # Type: string
       # Required: false

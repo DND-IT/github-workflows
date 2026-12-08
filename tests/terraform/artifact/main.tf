@@ -1,3 +1,7 @@
+terraform {
+  required_version = "1.17.3"
+}
+
 output "file" {
   value = file("${path.module}/${var.file_path}")
 }

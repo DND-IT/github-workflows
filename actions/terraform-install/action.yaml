@@ -1,0 +1,63 @@
+name: Terraform Install
+description: Install the Terraform version pinned in required_version after checking its SHA-256 against checksums.txt, and hand the verified zip to the dflook actions
+
+inputs:
+  tf_dir:
+    description: Terraform root module. Its required_version must be an exact version listed in checksums.txt
+    required: true
+  tf_version:
+    description: Terraform version the caller expects. Fails when it differs from required_version
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Install Terraform
+      shell: bash
+      env:
+        TF_DIR: ${{ inputs.tf_dir }}
+        TF_VERSION: ${{ inputs.tf_version }}
+      run: |
+        fail() { echo "::error title=$1::$2"; exit 1; }
+        off="Pin it in $TF_DIR, or set tf_verify_checksum: 'false' to switch the check off."
+
+        raw=$(cat "$TF_DIR"/*.tf 2>/dev/null | grep -vE '^[[:space:]]*(#|//)' | grep -oE 'required_version[[:space:]]*=[[:space:]]*"[^"]*"' | sed -E 's/[^"]*"([^"]*)"/\1/; s/[[:space:]]+//g') || true
+        [ -n "$raw" ] || fail "No required_version" "Checksum validation needs an exact required_version in $TF_DIR/*.tf, found none. $off"
+        if grep -qvE '^=?[0-9]+\.[0-9]+\.[0-9]+$' <<< "$raw"; then
+          fail "required_version is not exact" "Checksum validation needs an exact required_version such as \"1.17.3\" in $TF_DIR/*.tf, found: $(tr '\n' ' ' <<< "$raw"). $off"
+        fi
+        versions=$(sed 's/^=//' <<< "$raw" | sort -u)
+        [ "$(wc -l <<< "$versions")" -eq 1 ] || fail "Conflicting required_version" "$TF_DIR/*.tf declares several versions: $(tr '\n' ' ' <<< "$versions"). Checksum validation needs exactly one. $off"
+        version=$versions
+
+        if [ -n "$TF_VERSION" ] && [ "$TF_VERSION" != "$version" ]; then
+          fail "tf_version mismatch" "tf_version is $TF_VERSION but required_version in $TF_DIR is $version. With checksum validation on they must be equal."
+        fi
+
+        case "$(uname -m)" in
+          x86_64) arch=amd64 ;;
+          aarch64 | arm64) arch=arm64 ;;
+          *) fail "Unsupported runner" "Terraform has no checksum entry for $(uname -m)" ;;
+        esac
+        zip="terraform_${version}_linux_${arch}.zip"
+
+        entry=$(awk -v z="$zip" '$2 == z' "$GITHUB_ACTION_PATH/checksums.txt")
+        [ -n "$entry" ] || fail "Terraform version not pinned" "$zip is not listed. Add it to actions/terraform-install/checksums.txt in DND-IT/github-workflows."
+
+        work=$(mktemp -d -p "$RUNNER_TEMP")
+        curl -fsSL -o "$work/$zip" "https://releases.hashicorp.com/terraform/$version/$zip" || fail "Download failed" "Could not download $zip from releases.hashicorp.com"
+        (cd "$work" && sha256sum -c - <<< "$entry") || fail "Checksum mismatch" "$zip does not match the SHA-256 pinned in checksums.txt"
+
+        bin=$(mktemp -d -p "$RUNNER_TEMP")
+        unzip -q "$work/$zip" terraform -d "$bin"
+        echo "$bin" >> "$GITHUB_PATH"
+
+        # The dflook container's HOME is $RUNNER_TEMP/_github_home on the runner.
+        cache="$RUNNER_TEMP/_github_home/.dflook-terraform-github-actions/terraform-bin-dir"
+        mkdir -p "$cache"
+        other=$(find "$cache" -mindepth 1 -maxdepth 1 ! -name "$zip")
+        [ -z "$other" ] || fail "Unexpected Terraform binary" "$cache already holds: $(tr '\n' ' ' <<< "$other")"
+        [ -e "$cache/$zip" ] || cp "$work/$zip" "$cache/$zip"
+        (cd "$cache" && sha256sum -c - <<< "$entry") || fail "Checksum mismatch" "$cache/$zip does not match the SHA-256 pinned in checksums.txt"
+        # dflook may reuse this zip but cannot download another.
+        sudo chattr +i "$cache/$zip" "$cache"

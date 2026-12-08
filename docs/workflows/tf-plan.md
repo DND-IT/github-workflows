@@ -38,7 +38,8 @@ This workflow runs `terraform plan` and uploads the plan to Github Action summar
 | `gh_token_broker_url` | <p>Token broker exchange URL, such as https://github-sts.example.com/sts/exchange.</p> | `string` | `false` | `""` |
 | `gh_token_broker_identity` | <p>Trust policy name at the token broker (the scope repository holds it as .github/chainguard/IDENTITY.sts.yaml). When set, Terraform gets the broker's GitHub App token as GITHUB_TOKEN, for the integrations/github provider; PR comments keep using the workflow token.</p> | `string` | `false` | `""` |
 | `gh_token_broker_scope` | <p>Repository (owner/repo) the broker token is issued for. Defaults to the current repository.</p> | `string` | `false` | `""` |
-| `tf_version` | <p>Terraform version to install for the format and validate steps. Defaults to the version the configuration asks for in required_version.</p> | `string` | `false` | `""` |
+| `tf_version` | <p>Terraform version to install for the format and validate steps. Defaults to the version the configuration asks for in required<em>version. With checksum validation on it must equal required</em>version.</p> | `string` | `false` | `""` |
+| `tf_verify_checksum` | <p>Check the Terraform binary against the SHA-256 pinned in this repository before it runs. Needs an exact required_version. Set to 'false' to switch off.</p> | `string` | `false` | `""` |
 <!-- action-docs-inputs source=".github/workflows/tf-plan.yaml" -->
 
 <!-- action-docs-outputs source=".github/workflows/tf-plan.yaml" -->
@@ -215,7 +216,14 @@ jobs:
       # Default: ""
 
       tf_version:
-      # Terraform version to install for the format and validate steps. Defaults to the version the configuration asks for in required_version.
+      # Terraform version to install for the format and validate steps. Defaults to the version the configuration asks for in required_version. With checksum validation on it must equal required_version.
+      #
+      # Type: string
+      # Required: false
+      # Default: ""
+
+      tf_verify_checksum:
+      # Check the Terraform binary against the SHA-256 pinned in this repository before it runs. Needs an exact required_version. Set to 'false' to switch off.
       #
       # Type: string
       # Required: false
