@@ -1,5 +1,5 @@
 terraform {
-  required_version = "1.17.3"
+  required_version = ">= 1.7"
   backend "s3" {
     use_lockfile = true
     region       = "eu-central-1"

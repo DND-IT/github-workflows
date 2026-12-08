@@ -294,7 +294,8 @@ jobs:
       aws_oidc_role_arn: arn:aws:iam::911453050078:role/cicd-iac
       aws_region: eu-central-1
       tf_dir: tests/terraform/pinned
-      tf_verify_checksum: 'false'
+      tf_verify_checksum: 'true'
+      tf_checksum: 0566a24f5332098b15716ebc394be503f4094acba5ba529bf5eb0698ed5e2a90
       tf_backend_configs: |
         bucket=tf-state-911453050078
         key=test-tf-pinned-version.tfstate
@@ -306,7 +307,8 @@ jobs:
       aws_oidc_role_arn: arn:aws:iam::911453050078:role/cicd-iac
       aws_region: eu-central-1
       tf_dir: tests/terraform/pinned
-      tf_verify_checksum: 'false'
+      tf_verify_checksum: 'true'
+      tf_checksum: 0566a24f5332098b15716ebc394be503f4094acba5ba529bf5eb0698ed5e2a90
       tf_workspace: pinned-version
       tf_backend_configs: |
         bucket=tf-state-911453050078
@@ -321,7 +323,6 @@ jobs:
       aws_oidc_role_arn: arn:aws:iam::911453050078:role/cicd-iac
       aws_region: eu-central-1
       tf_dir: tests/terraform/pinned
-      tf_verify_checksum: 'false'
       tf_workspace: pinned
       tf_backend_configs: |
         bucket=tf-state-911453050078
@@ -335,7 +336,8 @@ jobs:
       aws_oidc_role_arn: arn:aws:iam::911453050078:role/cicd-iac
       aws_region: eu-central-1
       tf_dir: tests/terraform/pinned
-      tf_verify_checksum: 'false'
+      tf_verify_checksum: 'true'
+      tf_checksum: 0566a24f5332098b15716ebc394be503f4094acba5ba529bf5eb0698ed5e2a90
       tf_workspace: pinned-version
       tf_backend_configs: |
         bucket=tf-state-911453050078
@@ -348,7 +350,6 @@ jobs:
       aws_oidc_role_arn: arn:aws:iam::911453050078:role/cicd-iac
       aws_region: eu-central-1
       tf_dir: tests/terraform/pinned
-      tf_verify_checksum: 'false'
       tf_workspace: this-workspace-does-not-exist
       tf_version: 1.10.5
       tf_backend_configs: |
@@ -362,6 +363,7 @@ jobs:
       aws_oidc_role_arn: arn:aws:iam::911453050078:role/cicd-iac
       aws_region: eu-central-1
       tf_dir: tests/terraform/ecr-public
+      tf_verify_checksum: 'true'
       tf_backend_configs: |
         bucket=tf-state-911453050078
         key=test-tf-ecr-public-login.tfstate
@@ -374,6 +376,7 @@ jobs:
       aws_oidc_role_arn: arn:aws:iam::911453050078:role/cicd-iac
       aws_region: eu-central-1
       tf_dir: tests/terraform/ecr-public
+      tf_verify_checksum: 'true'
       tf_workspace: ecr-public-login
       tf_backend_configs: |
         bucket=tf-state-911453050078
@@ -388,6 +391,7 @@ jobs:
       aws_oidc_role_arn: arn:aws:iam::911453050078:role/cicd-iac
       aws_region: eu-central-1
       tf_dir: tests/terraform/ecr-public
+      tf_verify_checksum: 'true'
       tf_workspace: ecr-public-login
       tf_backend_configs: |
         bucket=tf-state-911453050078
@@ -401,6 +405,7 @@ jobs:
       aws_oidc_role_arn: arn:aws:iam::911453050078:role/cicd-iac
       aws_region: eu-central-1
       tf_dir: tests/terraform/ecr-public
+      tf_verify_checksum: 'true'
       tf_backend_configs: |
         bucket=tf-state-911453050078
         key=test-tf-ecr-public-login-apply.tfstate
@@ -414,6 +419,7 @@ jobs:
       aws_oidc_role_arn: arn:aws:iam::911453050078:role/cicd-iac
       aws_region: eu-central-1
       tf_dir: tests/terraform/ecr-public
+      tf_verify_checksum: 'true'
       tf_backend_configs: |
         bucket=tf-state-911453050078
         key=test-tf-ecr-public-login-apply.tfstate
@@ -525,6 +531,14 @@ jobs:
         with:
           tf_dir: tests/terraform/pinned
 
+      - name: Reject a wrong tf_checksum
+        id: wrong_checksum
+        continue-on-error: true
+        uses: ./actions/terraform-install
+        with:
+          tf_dir: tests/terraform/pinned
+          tf_checksum: '0000000000000000000000000000000000000000000000000000000000000000'
+
       - name: Generate a module with a version range
         run: |
           mkdir "$RUNNER_TEMP/range"
@@ -547,10 +561,29 @@ jobs:
 
       - name: Check the outcomes and the dflook cache
         env:
-          OUTCOMES: ${{ steps.dflook_download.outcome }} ${{ steps.not_listed.outcome }} ${{ steps.range.outcome }} ${{ steps.tf_version.outcome }}
+          OUTCOMES: ${{ steps.dflook_download.outcome }} ${{ steps.not_listed.outcome }} ${{ steps.range.outcome }} ${{ steps.tf_version.outcome }} ${{ steps.wrong_checksum.outcome }}
         run: |
-          test "$OUTCOMES" = "failure failure failure failure"
+          test "$OUTCOMES" = "failure failure failure failure failure"
           zip=terraform_1.17.3_linux_amd64.zip
           cache="$RUNNER_TEMP/_github_home/.dflook-terraform-github-actions/terraform-bin-dir"
           test "$(ls -A "$cache")" = "$zip"
           grep "  $zip\$" actions/terraform-install/checksums.txt | (cd "$cache" && sha256sum -c -)
+
+  test_tf_install_action_custom_checksum:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Terraform with a caller-supplied checksum
+        uses: ./actions/terraform-install
+        with:
+          tf_dir: tests/terraform/pinned
+          tf_checksum: 0566a24f5332098b15716ebc394be503f4094acba5ba529bf5eb0698ed5e2a90
+
+      - name: Check the installed version
+        run: test "$(terraform version -json | jq -r .terraform_version)" = 1.10.5
+
+      - name: dflook reuses the verified zip
+        uses: dflook/terraform-version@8303a2d3c80d7815bde6b2f19cf7cb1054c6ede9 # v3
+        with:
+          path: tests/terraform/pinned

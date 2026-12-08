@@ -65,7 +65,10 @@ on:
         description: "Terraform version to install for the workspace check. Defaults to the version the configuration asks for in required_version. With checksum validation on it must equal required_version."
         type: string
       tf_verify_checksum:
-        description: "Check the Terraform binary against the SHA-256 pinned in this repository before it runs. Needs an exact required_version. Set to 'false' to switch off."
+        description: "Set to 'true' to check the Terraform binary against the SHA-256 pinned in this repository before it runs. Needs an exact required_version. Off by default."
+        type: string
+      tf_checksum:
+        description: "SHA-256 of the Terraform Linux zip for the pinned required_version. Used only when that version is not in this repository's checksum table."
         type: string
 jobs:
   cleanup:
@@ -89,7 +92,8 @@ jobs:
       GH_TOKEN_BROKER_IDENTITY: ${{ inputs.gh_token_broker_identity || vars.gh_token_broker_identity }}
       GH_TOKEN_BROKER_SCOPE: ${{ inputs.gh_token_broker_scope || vars.gh_token_broker_scope }}
       TF_VERSION: ${{ inputs.tf_version || vars.tf_version }}
-      TF_VERIFY_CHECKSUM: ${{ inputs.tf_verify_checksum || vars.tf_verify_checksum || 'true' }}
+      TF_VERIFY_CHECKSUM: ${{ inputs.tf_verify_checksum || vars.tf_verify_checksum || 'false' }}
+      TF_CHECKSUM: ${{ inputs.tf_checksum || vars.tf_checksum }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -139,11 +143,8 @@ jobs:
         uses: ./.github-workflows/actions/terraform-install
         with:
           tf_dir: ${{ env.TF_DIR }}
+          tf_checksum: ${{ env.TF_CHECKSUM }}
           tf_version: ${{ env.TF_VERSION }}
-
-      - name: Warn Checksum Validation Off
-        if: env.TF_VERIFY_CHECKSUM == 'false'
-        run: echo "::warning title=Terraform checksum validation is off::The Terraform binary is not checked against a pinned SHA-256. Remove tf_verify_checksum or set it to 'true' to turn the check on."
 
       - name: Resolve Terraform Version
         id: tf_version

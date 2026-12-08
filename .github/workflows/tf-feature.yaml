@@ -62,7 +62,10 @@ on:
         description: "Terraform workspace"
         type: string
       tf_verify_checksum:
-        description: "Check the Terraform binary against the SHA-256 pinned in this repository before it runs. Needs an exact required_version. Set to 'false' to switch off."
+        description: "Set to 'true' to check the Terraform binary against the SHA-256 pinned in this repository before it runs. Needs an exact required_version. Off by default."
+        type: string
+      tf_checksum:
+        description: "SHA-256 of the Terraform Linux zip for the pinned required_version. Used only when that version is not in this repository's checksum table."
         type: string
       gh_token_broker_url:
         description: "Token broker exchange URL, such as https://github-sts.example.com/sts/exchange."
@@ -100,7 +103,8 @@ jobs:
       GH_TOKEN_BROKER_URL: ${{ inputs.gh_token_broker_url || vars.gh_token_broker_url }}
       GH_TOKEN_BROKER_IDENTITY: ${{ inputs.gh_token_broker_identity || vars.gh_token_broker_identity }}
       GH_TOKEN_BROKER_SCOPE: ${{ inputs.gh_token_broker_scope || vars.gh_token_broker_scope }}
-      TF_VERIFY_CHECKSUM: ${{ inputs.tf_verify_checksum || vars.tf_verify_checksum || 'true' }}
+      TF_VERIFY_CHECKSUM: ${{ inputs.tf_verify_checksum || vars.tf_verify_checksum || 'false' }}
+      TF_CHECKSUM: ${{ inputs.tf_checksum || vars.tf_checksum }}
     steps:
       - name: Sanitise Environment Variables
         run: |
@@ -170,10 +174,7 @@ jobs:
         uses: ./.github-workflows/actions/terraform-install
         with:
           tf_dir: ${{ env.TF_DIR }}
-
-      - name: Warn Checksum Validation Off
-        if: env.TF_VERIFY_CHECKSUM == 'false'
-        run: echo "::warning title=Terraform checksum validation is off::The Terraform binary is not checked against a pinned SHA-256. Remove tf_verify_checksum or set it to 'true' to turn the check on."
+          tf_checksum: ${{ env.TF_CHECKSUM }}
 
       - name: Use Branch Workspace
         uses: dflook/terraform-new-workspace@3b734345e280c48b1d62ecdd3099ce9f52895248 # v3

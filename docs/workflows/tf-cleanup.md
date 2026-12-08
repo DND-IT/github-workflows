@@ -34,7 +34,8 @@ This workflow cleans up the Terraform feature branch deployments.
 | `gh_token_broker_identity` | <p>Trust policy name at the token broker (the scope repository holds it as .github/chainguard/IDENTITY.sts.yaml). When set, Terraform gets the broker's GitHub App token as GITHUB_TOKEN, for the integrations/github provider; PR comments keep using the workflow token.</p> | `string` | `false` | `""` |
 | `gh_token_broker_scope` | <p>Repository (owner/repo) the broker token is issued for. Defaults to the current repository.</p> | `string` | `false` | `""` |
 | `tf_version` | <p>Terraform version to install for the workspace check. Defaults to the version the configuration asks for in required<em>version. With checksum validation on it must equal required</em>version.</p> | `string` | `false` | `""` |
-| `tf_verify_checksum` | <p>Check the Terraform binary against the SHA-256 pinned in this repository before it runs. Needs an exact required_version. Set to 'false' to switch off.</p> | `string` | `false` | `""` |
+| `tf_verify_checksum` | <p>Set to 'true' to check the Terraform binary against the SHA-256 pinned in this repository before it runs. Needs an exact required_version. Off by default.</p> | `string` | `false` | `""` |
+| `tf_checksum` | <p>SHA-256 of the Terraform Linux zip for the pinned required_version. Used only when that version is not in this repository's checksum table.</p> | `string` | `false` | `""` |
 <!-- action-docs-inputs source=".github/workflows/tf-cleanup.yaml" -->
 
 <!-- action-docs-outputs source=".github/workflows/tf-cleanup.yaml" -->
@@ -183,7 +184,14 @@ jobs:
       # Default: ""
 
       tf_verify_checksum:
-      # Check the Terraform binary against the SHA-256 pinned in this repository before it runs. Needs an exact required_version. Set to 'false' to switch off.
+      # Set to 'true' to check the Terraform binary against the SHA-256 pinned in this repository before it runs. Needs an exact required_version. Off by default.
+      #
+      # Type: string
+      # Required: false
+      # Default: ""
+
+      tf_checksum:
+      # SHA-256 of the Terraform Linux zip for the pinned required_version. Used only when that version is not in this repository's checksum table.
       #
       # Type: string
       # Required: false
