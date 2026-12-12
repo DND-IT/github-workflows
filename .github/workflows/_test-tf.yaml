@@ -514,14 +514,14 @@ jobs:
         run: test "$(terraform version -json | jq -r .terraform_version)" = 1.17.3
 
       - name: dflook reuses the verified zip
-        uses: dflook/terraform-version@8303a2d3c80d7815bde6b2f19cf7cb1054c6ede9 # v3
+        uses: dflook/terraform-version@1fbbfc299e3c1d5f7867163e32faa8709135b2b2 # v3
         with:
           path: tests/terraform/local
 
       - name: dflook cannot download another version
         id: dflook_download
         continue-on-error: true
-        uses: dflook/terraform-version@8303a2d3c80d7815bde6b2f19cf7cb1054c6ede9 # v3
+        uses: dflook/terraform-version@1fbbfc299e3c1d5f7867163e32faa8709135b2b2 # v3
         with:
           path: tests/terraform/pinned
 
@@ -593,7 +593,7 @@ jobs:
         run: test "$(terraform version -json | jq -r .terraform_version)" = 1.10.5
 
       - name: dflook reuses the verified zip
-        uses: dflook/terraform-version@8303a2d3c80d7815bde6b2f19cf7cb1054c6ede9 # v3
+        uses: dflook/terraform-version@1fbbfc299e3c1d5f7867163e32faa8709135b2b2 # v3
         with:
           path: tests/terraform/pinned
 
@@ -617,6 +617,6 @@ jobs:
           grep "  $zip\$" actions/terraform-install/checksums.txt | (cd "$cache" && sha256sum -c -)
 
       - name: dflook reuses the verified zip
-        uses: dflook/terraform-version@8303a2d3c80d7815bde6b2f19cf7cb1054c6ede9 # v3
+        uses: dflook/terraform-version@1fbbfc299e3c1d5f7867163e32faa8709135b2b2 # v3
         with:
           path: tests/terraform/local
